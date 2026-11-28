@@ -266,5 +266,5 @@ Thanks also to [ECYLT](https://www.ecylt.top/) and its anime API relay for past 
 ---
 
 <div align="center">
-<sub>If Afterglow has helped you preserve some warmth, consider leaving a Star.</sub>
+<sub>If Afterglow has helped you preserve some warmth, consider leaving a Star.Thanks</sub>
 </div>
