@@ -267,6 +267,7 @@ class Settings(LanguageSettings):
     # 中小表也能走索引；更小的表（如 live_messages ~几十行）继续暴力扫描。
     lance_index_min_rows: int = 1000
     persona_data_dir: Path = Path(".data/persona")
+    mcqq_memory_import_enabled: bool = False
     analysis_data_dir: Path = Path(".data/analysis")
 
     # ----- 本地 API 守卫 -----
