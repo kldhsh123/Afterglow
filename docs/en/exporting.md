@@ -11,7 +11,7 @@ Confirm that you have permission to process the conversation; see [Responsible u
 | QQChatExporter | JSON or chunked JSONL | Chat `.json`, or all `chunks/*.jsonl` |
 | WeFlow / WeChat | Original `arkme-json`, or ChatLab JSONL | Exported `.json` / `.jsonl` |
 | Douyin Chat Export | ChatLab JSON / JSONL | Exported `.json` / `.jsonl` |
-| WhatsApp Web (desktop browser) | Compatible TXT or Markdown | Exported `chat.txt` or `chat.md` |
+| WhatsApp client | Export chat (TXT, or compatible Markdown) | Extracted `.txt` or compatible `.md` |
 | Telegram Desktop | Human-readable HTML | `messages.html` and every numbered continuation |
 | DiscordChatExporter | JSON | Exported channel `.json` |
 | Other sources | Convert to Afterglow Chat v1 | `.json` / `.jsonl` |
@@ -51,16 +51,16 @@ Upstream: [Douyin Chat Export](https://github.com/TeamBreakerr/douyin-chat-expor
 
 Text, links and replies are retained. Media becomes placeholders. Expiring CDN URLs or data URLs in a Douyin export are not downloaded by `import-images`.
 
-## WhatsApp: desktop browser
+## WhatsApp: WhatsApp client
 
-Use [WhatsApp Web](https://web.whatsapp.com/) on your computer. This guide covers the desktop browser workflow; the native desktop app does not expose the phone app's export-chat menu.
+Use the **WhatsApp** client to export the conversation directly.
 
-1. Sign in to WhatsApp Web and open the target private conversation. Wait for history to sync, then load the date range you need. The browser may contain only part of your history: check the first and last exported messages.
-2. Use a desktop browser export tool that produces a compatible **TXT** or **Markdown** file. Follow that tool's installation and export instructions. WhatsApp Web itself does not provide a universal export button; do not assume all extensions produce the same format.
-3. Preserve names, dates and message boundaries. For TXT, the importer accepts timestamped lines such as `[10/13/26, 16:25:24] Friend: hello`. Compatible Markdown uses a `# WhatsApp` title, date headings such as `## 2026年10月13日`, and lines such as `[16:25] **Friend:** hello`. Arbitrary Markdown or JSON exports need conversion before import.
-4. Upload `chat.txt` or a compatible `chat.md`. If both represent the same chat, import only one. Confirm both identities in the wizard; IDs are derived from display names.
+1. Open the target private chat window in the **WhatsApp** client.
+2. Click the **three dots (More options)** in the top-right corner of the chat window and select **Export chat** (on some versions, under **More → Export chat**).
+3. Choose whether to include media when prompted (Afterglow does not automatically import WhatsApp attachments as historical images, so excluding media is usually sufficient) and save the export. If the export is a `.zip` archive, extract it first.
+4. Upload the exported `.txt` chat file (for example `_chat.txt`, `chat.txt`, or `WhatsApp Chat with ....txt`), or a compatible `chat.md`. If both represent the same chat, import only one. Confirm both identities in the wizard; IDs are derived from display names.
 
-Markdown timestamps have minute precision. See [import date interpretation](importing.md#whatsapp-and-telegram-imports) for date-order ambiguity and `APP_TIMEZONE`. WhatsApp attachments are not automatically imported as historical images. Do not upload an archive, HTML page or an unsupported extension-specific JSON file as a TXT/Markdown chat.
+TXT parsing supports bracketed timestamps such as `[10/13/26, 16:25:24] Friend: hello` as well as date-dash lines. Compatible Markdown uses a `# WhatsApp` title, date headings such as `## 2026年10月13日`, and lines such as `[16:25] **Friend:** hello`, with minute-level timestamp precision. See [import date interpretation](importing.md#whatsapp-and-telegram-imports) for date-order ambiguity and `APP_TIMEZONE`. WhatsApp attachments are not automatically imported as historical images. Do not upload a `.zip` archive, HTML page, or an unsupported JSON file directly as a TXT/Markdown chat.
 
 ## Telegram: Telegram Desktop
 
