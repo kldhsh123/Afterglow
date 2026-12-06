@@ -35,6 +35,67 @@ _SCHEDULE_HINT_RE = re.compile(
     r"<schedule-hint>\s*(.*?)\s*</schedule-hint>",
     re.DOTALL | re.IGNORECASE,
 )
+_OPENAI_REASONING_MODEL_RE = re.compile(
+    r"^(?:openai/)?(?:o[134](?:$|-)|gpt-[56](?:$|-|\.))",
+    re.IGNORECASE,
+)
+_OPENAI_NONE_EFFORT_MODEL_RE = re.compile(
+    r"^(?:openai/)?gpt-6-(?:luna|sol)(?:$|-)",
+    re.IGNORECASE,
+)
+
+
+def is_openai_reasoning_model(model: str) -> bool:
+    """是否为 OpenAI o1/o3/o4/GPT-5/GPT-6 系列模型（需用 max_completion_tokens 且推理态禁采样参数）。"""
+    return bool(_OPENAI_REASONING_MODEL_RE.match(model.strip()))
+
+
+def supports_openai_none_reasoning_effort(model: str) -> bool:
+    """是否为支持 reasoning_effort='none' 关闭内部思考的 OpenAI 轻量混合模型。"""
+    return bool(_OPENAI_NONE_EFFORT_MODEL_RE.match(model.strip()))
+
+
+def _resolve_reasoning_effort(
+    model: str,
+    explicit_effort: ReasoningEffort | None,
+    *,
+    prefer_non_reasoning: bool = False,
+) -> str | None:
+    if explicit_effort is not None and explicit_effort != "null":
+        return explicit_effort
+    if prefer_non_reasoning and supports_openai_none_reasoning_effort(model):
+        return "none"
+    return None
+
+
+def apply_chat_completions_compat(
+    payload: dict[str, Any],
+    *,
+    model: str,
+    max_tokens: int | None = None,
+    temperature: float | None = None,
+    top_p: float | None = None,
+    reasoning_effort: ReasoningEffort | None = None,
+    prefer_non_reasoning: bool = False,
+) -> None:
+    """按目标模型写入 Chat Completions 的推理档位、采样参数与 token 上限字段。"""
+    openai_reasoning = is_openai_reasoning_model(model)
+    effective_effort = _resolve_reasoning_effort(
+        model,
+        reasoning_effort,
+        prefer_non_reasoning=prefer_non_reasoning,
+    )
+    if effective_effort is not None:
+        payload["reasoning_effort"] = effective_effort
+    reasoning_active = openai_reasoning and effective_effort != "none"
+    if not reasoning_active:
+        if temperature is not None:
+            payload["temperature"] = temperature
+        if top_p is not None:
+            payload["top_p"] = top_p
+    if max_tokens is not None:
+        token_key = "max_completion_tokens" if openai_reasoning else "max_tokens"
+        payload[token_key] = max_tokens
 
 
 class _RetryableLLMError(LLMError):
@@ -68,6 +129,7 @@ class LLMClient:
         api_key: str | None = None,
         api_protocol: ChatApiProtocol = "chat_completions",
         include_reasoning_effort: bool = False,
+        prefer_non_reasoning: bool = False,
         max_retries: int = 3,
     ) -> None:
         self.settings = settings
@@ -77,6 +139,7 @@ class LLMClient:
         )
         self._api_protocol = api_protocol
         self._include_reasoning_effort = include_reasoning_effort
+        self._prefer_non_reasoning = prefer_non_reasoning
         self._url = _resolve_llm_endpoint(
             api_url or str(settings.openai_base_url),
             api_protocol,
@@ -205,8 +268,9 @@ class LLMClient:
         model: str | None,
         stream: bool,
     ) -> dict[str, Any]:
+        resolved_model = model or self.settings.chat_model
         payload: dict[str, Any] = {
-            "model": model or self.settings.chat_model,
+            "model": resolved_model,
             "stream": stream,
         }
         if self._api_protocol == "responses":
@@ -217,16 +281,9 @@ class LLMClient:
             payload["messages"] = messages
         if params is None:
             params = GenerationParams()
-        reasoning_effort = params.reasoning_effort
-        if reasoning_effort is None and self._include_reasoning_effort:
-            reasoning_effort = self.settings.llm_reasoning_effort
-        if reasoning_effort is not None and reasoning_effort != "null":
-            if self._api_protocol == "responses":
-                payload["reasoning"] = {
-                    "effort": reasoning_effort,
-                }
-            else:
-                payload["reasoning_effort"] = reasoning_effort
+        raw_effort = params.reasoning_effort
+        if raw_effort is None and self._include_reasoning_effort:
+            raw_effort = self.settings.llm_reasoning_effort
         if params.disable_thinking and self._api_protocol == "chat_completions":
             payload["thinking"] = {"type": "disabled"}
         if params.json_object:
@@ -234,13 +291,35 @@ class LLMClient:
                 payload["text"] = {"format": {"type": "json_object"}}
             else:
                 payload["response_format"] = {"type": "json_object"}
-        if params.temperature is not None:
-            payload["temperature"] = params.temperature
-        if params.top_p is not None:
-            payload["top_p"] = params.top_p
-        if params.max_tokens is not None:
-            token_key = "max_output_tokens" if self._api_protocol == "responses" else "max_tokens"
-            payload[token_key] = params.max_tokens
+        if self._api_protocol == "responses":
+            openai_reasoning = is_openai_reasoning_model(resolved_model)
+            effective_effort = _resolve_reasoning_effort(
+                resolved_model,
+                raw_effort,
+                prefer_non_reasoning=self._prefer_non_reasoning,
+            )
+            if effective_effort is not None:
+                payload["reasoning"] = {
+                    "effort": effective_effort,
+                }
+            reasoning_active = openai_reasoning and effective_effort != "none"
+            if not reasoning_active:
+                if params.temperature is not None:
+                    payload["temperature"] = params.temperature
+                if params.top_p is not None:
+                    payload["top_p"] = params.top_p
+            if params.max_tokens is not None:
+                payload["max_output_tokens"] = params.max_tokens
+        else:
+            apply_chat_completions_compat(
+                payload,
+                model=resolved_model,
+                max_tokens=params.max_tokens,
+                temperature=params.temperature,
+                top_p=params.top_p,
+                reasoning_effort=raw_effort,
+                prefer_non_reasoning=self._prefer_non_reasoning,
+            )
         if params.presence_penalty is not None and self._api_protocol == "chat_completions":
             payload["presence_penalty"] = params.presence_penalty
         if params.frequency_penalty is not None and self._api_protocol == "chat_completions":
@@ -951,12 +1030,17 @@ def _request_summary(payload: dict[str, Any], *, include_full: bool) -> dict[str
                 item["text"] = text
             message_summaries.append(item)
     full_text = "\n".join(all_texts)
+    max_tokens = payload.get("max_tokens")
+    if max_tokens is None:
+        max_tokens = payload.get("max_completion_tokens")
+    if max_tokens is None:
+        max_tokens = payload.get("max_output_tokens")
     return {
         "model": payload.get("model"),
         "stream": payload.get("stream"),
         "temperature": payload.get("temperature"),
         "top_p": payload.get("top_p"),
-        "max_tokens": payload.get("max_tokens") or payload.get("max_output_tokens"),
+        "max_tokens": max_tokens,
         "api_protocol": "responses" if "input" in payload else "chat_completions",
         "store": payload.get("store"),
         "presence_penalty": payload.get("presence_penalty"),

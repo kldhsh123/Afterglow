@@ -118,7 +118,7 @@ OpenAI 兼容聊天接口，也是第三方程序最应该接入的主接口。
 
 ```json
 {
-  "model": "gpt-4o-mini",
+  "model": "gpt-6-luna",
   "messages": [
     {"role": "user", "content": "在吗"}
   ],
@@ -138,7 +138,7 @@ OpenAI 兼容聊天接口，也是第三方程序最应该接入的主接口。
   "id": "chatcmpl-...",
   "object": "chat.completion",
   "created": 1779400000,
-  "model": "gpt-4o-mini",
+  "model": "gpt-6-luna",
   "choices": [
     {
       "index": 0,

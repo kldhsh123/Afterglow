@@ -187,6 +187,7 @@ async def import_history(
                     api_key=settings.resolved_adaptive_chunk_api_key.get_secret_value(),
                     timeout_seconds=settings.adaptive_chunk_timeout_seconds,
                     include_reasoning_effort=True,
+                    prefer_non_reasoning=True,
                 )
                 # 模型切分结果缓存：中断重跑 / 重复导入时命中即免调模型
                 chunk_cache = AdaptiveChunkCache(settings.adaptive_chunk_cache_path)

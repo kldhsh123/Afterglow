@@ -2,7 +2,7 @@ import type { Preset } from './api'
 
 // Provider identifiers and endpoint paths are configuration data, not UI copy.
 const OPENAI_URL = 'https://api.openai.com/v1'
-const AUXILIARY_MODEL = 'gpt-4.1-mini'
+const AUXILIARY_MODEL = 'gpt-6-luna'
 
 interface ServiceFields {
   OPENAI_BASE_URL: string

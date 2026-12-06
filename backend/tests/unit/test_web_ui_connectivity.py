@@ -8,6 +8,8 @@ httpx 的网络异常（ConnectTimeout/ReadTimeout/ConnectError 等）str(exc)
 
 from __future__ import annotations
 
+import json
+
 import httpx
 import pytest
 import respx
@@ -15,6 +17,8 @@ import respx
 from xuwen.web_ui.connectivity import (
     _describe_exc,
     _explain_network_error,
+)
+from xuwen.web_ui.connectivity import (
     test_openai_chat as _test_openai_chat,
 )
 
@@ -127,3 +131,43 @@ async def test_chat_accepts_openai_compatible_response() -> None:
         )
 
     assert result.ok is True
+
+
+@pytest.mark.asyncio
+async def test_chat_connectivity_uses_compatible_tokens_for_openai_models() -> None:
+    with respx.mock(base_url="https://api.openai.com/v1") as router:
+        chat_route = router.post("/chat/completions").mock(
+            return_value=httpx.Response(
+                200,
+                json={"choices": [{"index": 0, "message": {"content": "pong"}}]},
+            )
+        )
+        resp_route = router.post("/responses").mock(
+            return_value=httpx.Response(
+                200,
+                json={"output": [{"type": "message", "content": []}]},
+            )
+        )
+        ok_luna = await _test_openai_chat(
+            "https://api.openai.com/v1", "sk-test", "gpt-6-luna", "chat_completions"
+        )
+        ok_o4 = await _test_openai_chat(
+            "https://api.openai.com/v1", "sk-test", "o4-mini", "chat_completions"
+        )
+        ok_resp = await _test_openai_chat(
+            "https://api.openai.com/v1", "sk-test", "gpt-6-luna", "responses"
+        )
+
+    assert ok_luna.ok and ok_o4.ok and ok_resp.ok
+    luna_body = json.loads(chat_route.calls[0].request.content)
+    assert luna_body["max_completion_tokens"] == 16
+    assert "max_tokens" not in luna_body
+    assert luna_body["reasoning_effort"] == "none"
+
+    o4_body = json.loads(chat_route.calls[1].request.content)
+    assert o4_body["max_completion_tokens"] == 16
+    assert "reasoning_effort" not in o4_body
+
+    resp_body = json.loads(resp_route.calls[0].request.content)
+    assert resp_body["max_output_tokens"] == 16
+    assert resp_body["reasoning"] == {"effort": "none"}

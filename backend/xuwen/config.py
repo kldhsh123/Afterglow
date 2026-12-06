@@ -25,7 +25,7 @@ RerankMode = Literal["auto", "always", "never"]
 CrossRerankProtocol = Literal["jina", "dashscope"]
 ChunkingStrategy = Literal["fixed", "adaptive"]
 ChatApiProtocol = Literal["chat_completions", "responses"]
-ReasoningEffort = Literal["none", "low", "medium", "high", "xhigh", "null"]
+ReasoningEffort = Literal["none", "low", "medium", "high", "xhigh", "max", "null"]
 
 # 关系类型到自然语言描述的默认映射（仅在用户未自定义 RELATIONSHIP_DESCRIPTION 时使用）
 _RELATIONSHIP_DEFAULTS: dict[RelationshipType, str] = {
@@ -127,7 +127,7 @@ class Settings(LanguageSettings):
     # ----- LLM（OpenAI 兼容）-----
     openai_api_key: SecretStr = Field(default=SecretStr(""))
     openai_base_url: str = "https://api.openai.com/v1"
-    chat_model: str = "gpt-4o-mini"
+    chat_model: str = "gpt-6-luna"
     chat_api_protocol: ChatApiProtocol = "chat_completions"
     chat_timeout_seconds: float = 60.0
     llm_reasoning_effort: ReasoningEffort = "null"
@@ -208,7 +208,7 @@ class Settings(LanguageSettings):
     # 总开关。默认关闭，避免新用户配置出错。
     vision_enabled: bool = False
     # 主对话模型是否原生支持视觉（OpenAI multimodal 格式）。
-    # - true：图片直接转发到主 LLM（要求主模型是 GPT-4o / Qwen-VL / Gemini 等 VLM）
+    # - true：图片直接转发到主 LLM（要求主模型是 GPT-6 / Qwen-VL / Gemini 等 VLM）
     # - false：先调下面的 VISION_MODEL 把图片转成文字描述，再以纯文本发给主模型
     chat_model_supports_vision: bool = False
     # 当主模型不支持视觉时使用的 VLM（OpenAI 兼容）

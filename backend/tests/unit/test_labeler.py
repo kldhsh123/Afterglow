@@ -266,3 +266,23 @@ def test_chunk_label_immutable():
     label = ChunkLabel(mood="日常", topic="", importance=1)
     with pytest.raises((AttributeError, dataclasses.FrozenInstanceError)):
         label.mood = "调侃"  # type: ignore[misc]
+
+
+@pytest.mark.asyncio
+async def test_labeler_uses_openai_compat_params_for_gpt6_luna():
+    captured: list[dict[str, object]] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        captured.append(json.loads(req.read()))
+        return _mock_resp([{"mood": "日常", "topic": "", "importance": 1}])
+
+    async with httpx.AsyncClient() as raw:
+        client = Labeler(_settings(label_model="gpt-6-luna"), client=raw)
+        with respx.mock(base_url=LABEL_BASE) as router:
+            router.post("/chat/completions").mock(side_effect=handler)
+            await client.label_messages(["你好"])
+
+    assert captured[0]["max_completion_tokens"] == 600
+    assert "max_tokens" not in captured[0]
+    assert captured[0]["reasoning_effort"] == "none"
+    assert captured[0]["temperature"] == 0.0

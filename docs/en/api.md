@@ -68,7 +68,7 @@ Examples below show a request, non-streaming response, streaming curl and multim
 
 ```json
 {
-  "model": "gpt-4o-mini",
+  "model": "gpt-6-luna",
   "messages": [
     {"role": "user", "content": "Are you there?"}
   ],
@@ -86,7 +86,7 @@ Examples below show a request, non-streaming response, streaming curl and multim
   "id": "chatcmpl-...",
   "object": "chat.completion",
   "created": 1779400000,
-  "model": "gpt-4o-mini",
+  "model": "gpt-6-luna",
   "choices": [
     {
       "index": 0,

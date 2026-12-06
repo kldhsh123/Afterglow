@@ -522,3 +522,94 @@ async def test_stream_chat_propagates_4xx_before_streaming():
             with pytest.raises(LLMError):
                 async for _ in client.stream_chat([{"role": "user", "content": "x"}]):
                     pass
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("model_name", ["gpt-6-luna", "gpt-6-luna-2026-10-01", "o4-mini", "gpt-5"])
+async def test_openai_reasoning_models_use_max_completion_tokens_and_omit_temperature(model_name):
+    settings = _settings().model_copy(update={"chat_model": model_name})
+    metrics = MetricsRecorder()
+    async with httpx.AsyncClient() as raw:
+        client = LLMClient(settings, client=raw, include_reasoning_effort=True)
+        payload = client._build_payload(
+            [{"role": "user", "content": "hi"}],
+            GenerationParams(temperature=0.1, top_p=0.9, max_tokens=300),
+            model=None,
+            stream=False,
+        )
+        assert payload["max_completion_tokens"] == 300
+        assert "max_tokens" not in payload
+        assert "temperature" not in payload
+        assert "top_p" not in payload
+
+        with respx.mock(base_url=LLM_BASE) as router:
+            router.post("/chat/completions").mock(
+                return_value=httpx.Response(
+                    200,
+                    json={"choices": [{"message": {"content": "ok"}}], "model": model_name},
+                )
+            )
+            await client.complete_chat(
+                [{"role": "user", "content": "hi"}],
+                GenerationParams(temperature=0.1, max_tokens=300),
+                trace_id="trace-openai-compat",
+                metrics=metrics,
+            )
+
+    record = metrics.model_chain(trace_id="trace-openai-compat")[0]
+    assert record.request["max_tokens"] == 300
+    assert record.request["temperature"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("api_protocol", ["chat_completions", "responses"])
+async def test_openai_luna_keeps_temperature_when_reasoning_effort_is_none(api_protocol):
+    settings = _settings().model_copy(update={"chat_model": "gpt-6-luna"})
+    async with httpx.AsyncClient() as raw:
+        aux_client = LLMClient(
+            settings,
+            client=raw,
+            api_protocol=api_protocol,
+            include_reasoning_effort=True,
+            prefer_non_reasoning=True,
+        )
+        payload = aux_client._build_payload(
+            [{"role": "user", "content": "hi"}],
+            GenerationParams(temperature=0.2, top_p=0.8, max_tokens=260),
+            model=None,
+            stream=False,
+        )
+
+    assert payload["temperature"] == 0.2
+    assert payload["top_p"] == 0.8
+    if api_protocol == "responses":
+        assert payload["reasoning"] == {"effort": "none"}
+        assert payload["max_output_tokens"] == 260
+    else:
+        assert payload["reasoning_effort"] == "none"
+        assert payload["max_completion_tokens"] == 260
+        assert "max_tokens" not in payload
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("model_name", ["deepseek-chat", "glm-4-flash", "qwen-turbo", "gemini-3.5-flash"])
+async def test_third_party_models_preserve_max_tokens_and_temperature(model_name):
+    settings = _settings().model_copy(update={"chat_model": model_name})
+    async with httpx.AsyncClient() as raw:
+        client = LLMClient(
+            settings,
+            client=raw,
+            include_reasoning_effort=True,
+            prefer_non_reasoning=True,
+        )
+        payload = client._build_payload(
+            [{"role": "user", "content": "hi"}],
+            GenerationParams(temperature=0.35, max_tokens=1500),
+            model=None,
+            stream=False,
+        )
+
+    assert payload["max_tokens"] == 1500
+    assert "max_completion_tokens" not in payload
+    assert payload["temperature"] == 0.35
+    assert "reasoning_effort" not in payload
