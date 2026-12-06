@@ -222,7 +222,8 @@ def _preview(value: Any, depth: int = 0) -> Any:
 
 def make_sample(text: str, records: list[Any] | None = None) -> str:
     # 保留前 20 行，并对后续行做最多 300 行的蓄水池抽样，避免复制完整行列表。
-    lines, later = [], []
+    lines: list[str] = []
+    later: list[tuple[int, str]] = []
     cursor, number = 0, 0
     rng = random.SystemRandom()
     while cursor < len(text):
@@ -443,7 +444,7 @@ def convert(
         raise ParseError(error_text("The conversion mapping did not select a valid message array"))
     if len(source_records) > MAX_MESSAGES:
         raise ParseError(error_text("The export contains too many messages"))
-    messages = []
+    messages: list[dict[str, Any]] = []
     zone = ZoneInfo(timezone)
     participants: dict[str, str] = {}
     for seq, raw in enumerate(source_records):
@@ -493,11 +494,11 @@ def convert(
         )
     counts: dict[str, int] = {}
     for message in messages:
-        identity = message["id"]
-        duplicate = counts.get(identity, 0)
-        counts[identity] = duplicate + 1
+        msg_id = str(message["id"])
+        duplicate = counts.get(msg_id, 0)
+        counts[msg_id] = duplicate + 1
         if duplicate:
-            message["id"] += f"-{duplicate}"
+            message["id"] = f"{msg_id}-{duplicate}"
     return {
         "afterglow": {"format": "afterglow-chat", "version": "1.0"},
         "conversation": {"id": title, "type": "private"},

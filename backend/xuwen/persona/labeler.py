@@ -13,6 +13,7 @@ import json
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 from tenacity import (
@@ -22,6 +23,7 @@ from tenacity import (
     wait_exponential,
 )
 
+from xuwen.chat_api.llm_client import apply_chat_completions_compat
 from xuwen.config import Settings
 from xuwen.content_i18n import content_text
 from xuwen.core.errors import XuwenError
@@ -147,7 +149,7 @@ class Labeler:
     async def _label_batch(self, batch: list[str]) -> list[ChunkLabel]:
         """单次 LLM 调用，期望返回 JSON 数组。"""
         prompt = self._build_prompt(batch)
-        payload = {
+        payload: dict[str, Any] = {
             "model": self.settings.label_model,
             "messages": [
                 {
@@ -157,12 +159,16 @@ class Labeler:
                 {"role": "user", "content": prompt},
             ],
             "stream": False,
-            "temperature": 0.0,
-            "max_tokens": 600,
             "response_format": {"type": "json_object"},
         }
-        if self.settings.llm_reasoning_effort != "null":
-            payload["reasoning_effort"] = self.settings.llm_reasoning_effort
+        apply_chat_completions_compat(
+            payload,
+            model=self.settings.label_model,
+            max_tokens=600,
+            temperature=0.0,
+            reasoning_effort=self.settings.llm_reasoning_effort,
+            prefer_non_reasoning=True,
+        )
 
         async for attempt in AsyncRetrying(
             stop=stop_after_attempt(3),

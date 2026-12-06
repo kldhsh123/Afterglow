@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
+from typing import Any
 
 import httpx
 from tenacity import (
@@ -17,6 +18,7 @@ from tenacity import (
     wait_exponential,
 )
 
+from xuwen.chat_api.llm_client import apply_chat_completions_compat
 from xuwen.config import Settings
 from xuwen.content_i18n import content_text
 from xuwen.core.errors import XuwenError
@@ -91,7 +93,7 @@ class VisionClient:
     # ------------------------------------------------------------------
 
     async def _describe_one(self, data_url: str) -> str:
-        payload = {
+        payload: dict[str, Any] = {
             "model": self.settings.vision_model,
             "messages": [
                 {
@@ -108,11 +110,15 @@ class VisionClient:
                 }
             ],
             "stream": False,
-            "max_tokens": 120,
-            "temperature": 0.3,
         }
-        if self.settings.llm_reasoning_effort != "null":
-            payload["reasoning_effort"] = self.settings.llm_reasoning_effort
+        apply_chat_completions_compat(
+            payload,
+            model=self.settings.vision_model,
+            max_tokens=120,
+            temperature=0.3,
+            reasoning_effort=self.settings.llm_reasoning_effort,
+            prefer_non_reasoning=True,
+        )
 
         async for attempt in AsyncRetrying(
             stop=stop_after_attempt(3),

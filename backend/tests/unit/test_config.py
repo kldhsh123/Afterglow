@@ -184,3 +184,10 @@ def test_require_identity_fails_when_both_uid_empty():
     with pytest.raises(ConfigError) as exc:
         settings.require_identity()
     assert "SELF_UID" in exc.value.message
+
+
+def test_default_chat_model_and_max_reasoning_effort(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("CHAT_MODEL", raising=False)
+    settings = Settings(_env_file=None)
+    assert settings.chat_model == "gpt-6-luna"
+    assert Settings(_env_file=None, llm_reasoning_effort="max").llm_reasoning_effort == "max"

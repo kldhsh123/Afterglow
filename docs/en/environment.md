@@ -12,7 +12,7 @@ For initial setup and everyday changes, use the backend [configuration UI and se
 - Process environment variables override `.env`; field names are case-insensitive and documented in uppercase.
 - `.env` and relative paths use the process working directory. Source instructions start with `cd backend`.
 - Unknown fields are ignored, so typos may not fail startup. Check this reference and `.env.example`.
-- “Default/example” below primarily reflects the template, not every code fallback. `CHAT_MODEL` is `gpt-4o` in the template and `gpt-4o-mini` without `.env`; `LABEL_MAX_CONCURRENCY` is `19` versus `1`.
+- “Default/example” below primarily reflects the template, not every code fallback. For example, `LABEL_MAX_CONCURRENCY` is `19` in the template versus `1` without `.env`.
 - The configuration UI's field whitelist also comes from `.env.example`; update both when adding Settings fields.
 
 These are backend/template defaults, not English wizard suggestions. The English wizard fills only unconfigured services with Google chat and OpenAI embeddings/auxiliary models, preserving saved values. See [Configuration](configuration.md) and [privacy](privacy.md).
@@ -57,10 +57,10 @@ These are backend/template defaults, not English wizard suggestions. The English
 |---|---|---|
 | `OPENAI_API_KEY` | Empty | Main chat model API key. |
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1` | OpenAI-compatible base URL; include the required provider path (such as `/v1`), without `/chat/completions` or `/responses`. |
-| `CHAT_MODEL` | `gpt-4o` | Final reply model; code fallback without `.env` is `gpt-4o-mini`. |
+| `CHAT_MODEL` | `gpt-6-luna` | Final reply model; code fallback without `.env` is also `gpt-6-luna`. |
 | `CHAT_API_PROTOCOL` | `chat_completions` | Main upstream protocol: `chat_completions` or `responses`; auxiliary models are unaffected. |
 | `CHAT_TIMEOUT_SECONDS` | `60` | Main chat request timeout in seconds; greater than zero. |
-| `LLM_REASONING_EFFORT` | `null` | Reasoning effort for compatible LLMs: `none`, `low`, `medium`, `high`, `xhigh`; `null` omits the field. Applies to chat, Life, policy, schedules, rewrite, adaptive chunking, labels and VLM; not embeddings/search/rerank. |
+| `LLM_REASONING_EFFORT` | `null` | Reasoning effort for compatible LLMs: `none`, `low`, `medium`, `high`, `xhigh`, `max`. Explicit values apply to chat, Life, policy, schedules, rewrite, adaptive chunking, labels and VLM; not embeddings/search/rerank. `null` omits the field, except that auxiliary tasks (all of the above except main chat, plus LLM rerank) send `none` on OpenAI models that support it (`gpt-6-luna`/`gpt-6-sol`, `gpt-5.1+`) so reasoning tokens do not consume small output budgets. |
 
 Responses upstream sends `store=false`. Prompt caching is automatic only where supported and depends on provider, input length and exact prefix matching; protocol switching does not guarantee savings. Inspect `model_chain[].response.usage.cached_tokens` for reported hits. Life, policy, rewrite and LLM rerank still use Chat Completions.
 

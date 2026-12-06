@@ -81,11 +81,11 @@ node scripts/check_locales.cjs
 英文默认值维护位置：`backend/web_ui_src/src/englishDefaults.ts`。
 地址必须包含服务商要求的完整基础路径：OpenAI 是 `https://api.openai.com/v1`，Google 是
 `https://generativelanguage.googleapis.com/v1beta/openai`；应用只追加业务端点，不会自动补 `/v1`。
-Google 模型优先使用后端 Gemini 预设，向量默认为 `text-embedding-3-small`（1536 维），辅助模型使用 `gpt-4.1-mini`。
+Google 模型优先使用后端 Gemini 预设，向量默认为 `text-embedding-3-small`（1536 维），辅助模型使用 `gpt-6-luna`。
 可选服务不会因填充默认值而自动开启，API key 始终由用户填写。
 
 参考：[OpenAI 向量文档](https://developers.openai.com/api/docs/guides/embeddings)、
-[GPT-4.1 Mini 接口能力](https://developers.openai.com/api/docs/models/gpt-4.1-mini)。
+[OpenAI 模型文档](https://developers.openai.com/api/docs/models)。
 
 ## License
 

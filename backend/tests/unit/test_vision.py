@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import json
 
 import httpx
 import pytest
@@ -219,3 +220,28 @@ async def test_vision_client_propagates_4xx_via_exception(settings: Settings):
             )
             with pytest.raises(VisionError):
                 await client._describe_one(_TINY_PNG_DATA_URL)
+
+
+@pytest.mark.asyncio
+async def test_vision_client_uses_openai_compat_params_for_gpt6_luna(settings: Settings):
+    settings.vision_model = "gpt-6-luna"
+    captured: list[dict[str, object]] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        captured.append(json.loads(req.read()))
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": "一只小猫"}}]},
+        )
+
+    async with httpx.AsyncClient() as raw:
+        client = VisionClient(settings, client=raw)
+        with respx.mock(base_url="https://vlm.test/v1") as router:
+            router.post("/chat/completions").mock(side_effect=handler)
+            descs = await client.describe_images([_TINY_PNG_DATA_URL])
+
+    assert descs == ["一只小猫"]
+    assert captured[0]["max_completion_tokens"] == 120
+    assert "max_tokens" not in captured[0]
+    assert captured[0]["reasoning_effort"] == "none"
+    assert captured[0]["temperature"] == 0.3

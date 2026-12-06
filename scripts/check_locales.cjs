@@ -117,7 +117,7 @@ assert.equal(fresh.EMBEDDING_API_URL, 'https://api.openai.com/v1')
 assert.equal(fresh.EMBEDDING_MODEL, 'text-embedding-3-small')
 assert.equal(fresh.EMBEDDING_DIM, 1536)
 assert.equal(fresh.LABEL_API_URL, 'https://api.openai.com/v1')
-assert.equal(fresh.LABEL_MODEL, 'gpt-4.1-mini')
+assert.equal(fresh.LABEL_MODEL, 'gpt-6-luna')
 const before = { ...fresh }
 applyEnglishDefaults(fresh, new Set())
 assert.deepEqual(fresh, before, 'Repeated filling must preserve the selected model')
@@ -139,7 +139,7 @@ console.log('English service defaults: official URLs, dimensions and existing co
 
 const inherited = emptyServices()
 Object.assign(inherited, {
-  OPENAI_BASE_URL: 'https://api.openai.com/v1', CHAT_MODEL: 'gpt-4o-mini',
+  OPENAI_BASE_URL: 'https://api.openai.com/v1', CHAT_MODEL: 'gpt-6-luna',
   EMBEDDING_API_URL: 'https://runtime.example/v1', EMBEDDING_MODEL: 'runtime-embedding',
   LABEL_MODEL: 'runtime-label',
 })
@@ -148,7 +148,7 @@ applyEnglishDefaults(inherited, new Set(), undefined, runtime)
 assert.equal(inherited.OPENAI_BASE_URL, 'https://generativelanguage.googleapis.com/v1beta/openai')
 assert.equal(inherited.EMBEDDING_MODEL, 'text-embedding-3-small')
 assert.equal(inherited.EMBEDDING_DIM, 1536)
-assert.equal(inherited.LABEL_MODEL, 'gpt-4.1-mini')
+assert.equal(inherited.LABEL_MODEL, 'gpt-6-luna')
 const typedKey = emptyServices()
 typedKey.OPENAI_API_KEY = 'user-entered-key'
 applyEnglishDefaults(typedKey, new Set())

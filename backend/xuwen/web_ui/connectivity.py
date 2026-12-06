@@ -13,6 +13,11 @@ from typing import Any, Literal
 
 import httpx
 
+from xuwen.chat_api.llm_client import (
+    apply_chat_completions_compat,
+    is_openai_reasoning_model,
+    supports_openai_none_reasoning_effort,
+)
 from xuwen.error_i18n import error_text
 
 
@@ -158,21 +163,32 @@ async def test_openai_chat(
             break
     if protocol == "responses":
         url = root + "/responses"
-        payload = {
+        payload: dict[str, Any] = {
             "model": model,
             "input": [{"role": "user", "content": "ping"}],
-            "max_output_tokens": 1,
+            # OpenAI /v1/responses 要求 max_output_tokens >= 16，传 1 会直接报 400
+            "max_output_tokens": 16,
             "stream": False,
             "store": False,
         }
+        if supports_openai_none_reasoning_effort(model):
+            payload["reasoning"] = {"effort": "none"}
     else:
         url = root + "/chat/completions"
         payload = {
             "model": model,
             "messages": [{"role": "user", "content": "ping"}],
-            "max_tokens": 1,
             "stream": False,
         }
+        if is_openai_reasoning_model(model):
+            apply_chat_completions_compat(
+                payload,
+                model=model,
+                max_tokens=16,
+                prefer_non_reasoning=True,
+            )
+        else:
+            payload["max_tokens"] = 1
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     try:
         async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
