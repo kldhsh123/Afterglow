@@ -43,6 +43,12 @@ _OPENAI_NONE_EFFORT_MODEL_RE = re.compile(
     r"^(?:openai/)?gpt-6-(?:luna|sol)(?:$|-)",
     re.IGNORECASE,
 )
+# GPT-5.1 及之后的通用版本默认 reasoning effort 即为 none，未指定档位时仍支持采样参数。
+# codex / pro 等变体不在此列，按默认启用推理处理。
+_OPENAI_DEFAULT_NONE_EFFORT_MODEL_RE = re.compile(
+    r"^(?:openai/)?gpt-5\.[1-9]\d*(?:-mini|-nano)?(?:-\d{4}-\d{2}-\d{2})?$",
+    re.IGNORECASE,
+)
 
 
 def is_openai_reasoning_model(model: str) -> bool:
@@ -50,9 +56,25 @@ def is_openai_reasoning_model(model: str) -> bool:
     return bool(_OPENAI_REASONING_MODEL_RE.match(model.strip()))
 
 
+def _defaults_to_none_reasoning_effort(model: str) -> bool:
+    return bool(_OPENAI_DEFAULT_NONE_EFFORT_MODEL_RE.match(model.strip()))
+
+
 def supports_openai_none_reasoning_effort(model: str) -> bool:
-    """是否为支持 reasoning_effort='none' 关闭内部思考的 OpenAI 轻量混合模型。"""
-    return bool(_OPENAI_NONE_EFFORT_MODEL_RE.match(model.strip()))
+    """是否为支持 reasoning_effort='none' 关闭内部思考的 OpenAI 模型。"""
+    stripped = model.strip()
+    return bool(_OPENAI_NONE_EFFORT_MODEL_RE.match(stripped)) or _defaults_to_none_reasoning_effort(
+        stripped
+    )
+
+
+def _reasoning_active(model: str, effective_effort: str | None) -> bool:
+    """区分"未指定档位"与"启用推理"：未指定时按模型自身默认档位判断。"""
+    if not is_openai_reasoning_model(model) or effective_effort == "none":
+        return False
+    if effective_effort is None:
+        return not _defaults_to_none_reasoning_effort(model)
+    return True
 
 
 def _resolve_reasoning_effort(
@@ -87,8 +109,7 @@ def apply_chat_completions_compat(
     )
     if effective_effort is not None:
         payload["reasoning_effort"] = effective_effort
-    reasoning_active = openai_reasoning and effective_effort != "none"
-    if not reasoning_active:
+    if not _reasoning_active(model, effective_effort):
         if temperature is not None:
             payload["temperature"] = temperature
         if top_p is not None:
@@ -292,7 +313,6 @@ class LLMClient:
             else:
                 payload["response_format"] = {"type": "json_object"}
         if self._api_protocol == "responses":
-            openai_reasoning = is_openai_reasoning_model(resolved_model)
             effective_effort = _resolve_reasoning_effort(
                 resolved_model,
                 raw_effort,
@@ -302,8 +322,7 @@ class LLMClient:
                 payload["reasoning"] = {
                     "effort": effective_effort,
                 }
-            reasoning_active = openai_reasoning and effective_effort != "none"
-            if not reasoning_active:
+            if not _reasoning_active(resolved_model, effective_effort):
                 if params.temperature is not None:
                     payload["temperature"] = params.temperature
                 if params.top_p is not None:

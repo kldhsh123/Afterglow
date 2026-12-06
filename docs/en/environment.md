@@ -60,7 +60,7 @@ These are backend/template defaults, not English wizard suggestions. The English
 | `CHAT_MODEL` | `gpt-6-luna` | Final reply model; code fallback without `.env` is also `gpt-6-luna`. |
 | `CHAT_API_PROTOCOL` | `chat_completions` | Main upstream protocol: `chat_completions` or `responses`; auxiliary models are unaffected. |
 | `CHAT_TIMEOUT_SECONDS` | `60` | Main chat request timeout in seconds; greater than zero. |
-| `LLM_REASONING_EFFORT` | `null` | Reasoning effort for compatible LLMs: `none`, `low`, `medium`, `high`, `xhigh`, `max`; `null` omits the field. Applies to chat, Life, policy, schedules, rewrite, adaptive chunking, labels and VLM; not embeddings/search/rerank. |
+| `LLM_REASONING_EFFORT` | `null` | Reasoning effort for compatible LLMs: `none`, `low`, `medium`, `high`, `xhigh`, `max`. Explicit values apply to chat, Life, policy, schedules, rewrite, adaptive chunking, labels and VLM; not embeddings/search/rerank. `null` omits the field, except that auxiliary tasks (all of the above except main chat, plus LLM rerank) send `none` on OpenAI models that support it (`gpt-6-luna`/`gpt-6-sol`, `gpt-5.1+`) so reasoning tokens do not consume small output budgets. |
 
 Responses upstream sends `store=false`. Prompt caching is automatic only where supported and depends on provider, input length and exact prefix matching; protocol switching does not guarantee savings. Inspect `model_chain[].response.usage.cached_tokens` for reported hits. Life, policy, rewrite and LLM rerank still use Chat Completions.
 

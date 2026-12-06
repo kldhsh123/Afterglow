@@ -592,6 +592,67 @@ async def test_openai_luna_keeps_temperature_when_reasoning_effort_is_none(api_p
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("api_protocol", ["chat_completions", "responses"])
+@pytest.mark.parametrize("model_name", ["gpt-5.1", "gpt-5.2", "gpt-5.4-mini", "gpt-5.2-2025-12-11"])
+async def test_default_none_models_keep_sampling_params_when_effort_unset(api_protocol, model_name):
+    settings = _settings().model_copy(update={"chat_model": model_name})
+    async with httpx.AsyncClient() as raw:
+        client = LLMClient(
+            settings, client=raw, api_protocol=api_protocol, include_reasoning_effort=True
+        )
+        payload = client._build_payload(
+            [{"role": "user", "content": "hi"}],
+            GenerationParams(temperature=0.7, top_p=0.9, max_tokens=300),
+            model=None,
+            stream=False,
+        )
+
+    assert payload["temperature"] == 0.7
+    assert payload["top_p"] == 0.9
+    assert "reasoning_effort" not in payload
+    assert "reasoning" not in payload
+    if api_protocol == "chat_completions":
+        assert payload["max_completion_tokens"] == 300
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("api_protocol", ["chat_completions", "responses"])
+async def test_default_none_models_omit_sampling_params_with_explicit_reasoning(api_protocol):
+    settings = _settings().model_copy(
+        update={"chat_model": "gpt-5.2", "llm_reasoning_effort": "low"}
+    )
+    async with httpx.AsyncClient() as raw:
+        client = LLMClient(
+            settings, client=raw, api_protocol=api_protocol, include_reasoning_effort=True
+        )
+        payload = client._build_payload(
+            [{"role": "user", "content": "hi"}],
+            GenerationParams(temperature=0.7, top_p=0.9, max_tokens=300),
+            model=None,
+            stream=False,
+        )
+
+    assert "temperature" not in payload
+    assert "top_p" not in payload
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("model_name", ["gpt-5", "gpt-5.1-codex", "gpt-5.2-pro"])
+async def test_reasoning_default_variants_still_omit_sampling_params(model_name):
+    settings = _settings().model_copy(update={"chat_model": model_name})
+    async with httpx.AsyncClient() as raw:
+        client = LLMClient(settings, client=raw, include_reasoning_effort=True)
+        payload = client._build_payload(
+            [{"role": "user", "content": "hi"}],
+            GenerationParams(temperature=0.7, max_tokens=300),
+            model=None,
+            stream=False,
+        )
+
+    assert "temperature" not in payload
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("model_name", ["deepseek-chat", "glm-4-flash", "qwen-turbo", "gemini-3.5-flash"])
 async def test_third_party_models_preserve_max_tokens_and_temperature(model_name):
     settings = _settings().model_copy(update={"chat_model": model_name})
