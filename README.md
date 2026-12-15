@@ -2,10 +2,9 @@
 
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/afterglow-mark-dark.svg">
-  <img src="assets/brand/afterglow-mark.svg" alt="Afterglow" width="96" height="96">
-</picture>
+<p>
+  <img src="assets/brand/afterglow-banner.png" alt="Afterglow · 续温 — Let the warmth of past conversations continue into companionship." width="100%">
+</p>
 
 # Afterglow
 
